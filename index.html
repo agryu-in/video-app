@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voice Party</title>
+<meta name="description" content="Group video calls where everyone can change their voice and face live: chipmunk, robot, monster voices, big face, swirl, thermal filters, a soundboard and emoji reactions.">
+<meta name="theme-color" content="#ff4f2e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, playful, made for a group of friends goofing around on video
+   IDEA: a pocket party booth: big video tiles on top, a tray of effect pads below
+   PICTURE: the friends' faces themselves, framed in rounded tiles that glow when someone talks
+   COLOUR and TYPE: coral red + sunny yellow on warm paper at home; a dark booth in the call; Baloo 2
+   LAYOUT: home is one thumb-friendly column; the call fills the screen: code, video grid, effect tray, controls */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff3ea,#1a1210);--card:light-dark(#ffffff,#2a1d19);--ink:light-dark(#2a1712,#fff1e8);
+  --soft:light-dark(#7a5a4f,#c9ada3);--line:light-dark(#f1d9cc,#3d2a24);
+  --red:#ff4f2e;--yellow:#ffc93c;--green:#2fbf71;--booth:#140d0b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Baloo 2",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;font-weight:800;border:0;border-radius:16px;min-height:48px;padding:10px 18px;cursor:pointer;color:var(--ink);background:var(--line)}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.4}
+input{width:100%;font:inherit;font-size:18px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* ---------- home ---------- */
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:clamp(40px,12vw,56px);line-height:1;margin:8px 0 6px;font-weight:800;letter-spacing:-1px}
+.muted{color:var(--soft)}
+.hero{background:var(--red);color:#fff;border-radius:28px;padding:24px 22px 26px;position:relative;overflow:hidden}
+.hero p{font-size:18px;max-width:calc(100% - 96px);margin:0}
+.hero svg{position:absolute;right:-18px;bottom:-22px;width:124px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px;margin-top:16px}
+label{font-weight:700;display:block;margin-bottom:6px}
+.primary{background:var(--red);color:#fff;width:100%;font-size:20px;min-height:58px;box-shadow:0 5px 0 #c7341a}
+.row{display:flex;gap:10px;margin-top:10px}
+.row>input{flex:1}
+.link{background:none;color:var(--red);text-decoration:underline;padding:0;min-height:44px}
+.tip{font-size:15px;color:var(--soft);margin-top:14px}
+
+/* ---------- call screen ---------- */
+#room{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--booth);color:#fff;padding-top:env(safe-area-inset-top)}
+.rtop{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.rtop .grow{flex:1;line-height:1.15}
+.rtop small{color:#c9ada3;font-weight:700;display:block}
+.code{font-size:24px;font-weight:800;letter-spacing:3px}
+.rtop button{min-height:42px;padding:6px 14px;background:var(--yellow);color:#2a1712}
+#stage{flex:1;display:grid;gap:6px;padding:0 6px;min-height:0;position:relative;grid-template:1fr/1fr}
+#stage[data-n="2"]{grid-template:1fr 1fr/1fr}
+#stage[data-n="3"],#stage[data-n="4"]{grid-template:1fr 1fr/1fr 1fr}
+#stage[data-n="5"],#stage[data-n="6"]{grid-template:repeat(3,1fr)/1fr 1fr}
+#stage[data-n="7"],#stage[data-n="8"]{grid-template:repeat(4,1fr)/1fr 1fr}
+@media (min-aspect-ratio:1/1){
+  #stage[data-n="2"]{grid-template:1fr/1fr 1fr}
+  #stage[data-n="5"],#stage[data-n="6"]{grid-template:1fr 1fr/repeat(3,1fr)}
+  #stage[data-n="7"],#stage[data-n="8"]{grid-template:1fr 1fr/repeat(4,1fr)}
+}
+.tile{--lvl:0;position:relative;border-radius:18px;overflow:hidden;background:#2a1d19;min-height:0}
+.tile video,.tile canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.tile canvas.mirror{transform:scaleX(-1)}
+.tile::after{content:"";position:absolute;inset:0;border-radius:18px;box-shadow:inset 0 0 0 calc(var(--lvl)*6px) var(--green);z-index:2;pointer-events:none;transition:box-shadow .08s}
+.tile .off{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(40px,12vw,72px);background:#2a1d19;z-index:1}
+.tile .lbl{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);background:rgba(0,0,0,.55);padding:1px 10px;border-radius:999px;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:3}
+.wait{position:absolute;inset:auto 12px 12px;text-align:center;font-weight:700;background:rgba(0,0,0,.55);border-radius:14px;padding:8px 12px;z-index:4}
+#floats{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.float{position:absolute;bottom:8%;font-size:46px;animation:rise 2.6s ease-out forwards}
+@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}12%{opacity:1;transform:translateY(-20px) scale(1.15)}100%{transform:translateY(-55vh) scale(1);opacity:0}}
+
+.tray{padding-top:6px}
+.tabs{display:flex;gap:6px;padding:0 10px}
+.tabs button{flex:1;min-height:40px;padding:4px;background:transparent;color:#c9ada3;border-radius:12px;font-size:15px}
+.tabs button[aria-selected=true]{background:#3a2722;color:#fff}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:8px 10px 10px;scroll-snap-type:x proximity;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:none;scroll-snap-align:start;width:76px;height:78px;min-height:0;padding:4px;border-radius:16px;background:var(--c,#3a2722);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:12.5px;line-height:1.15;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.strip button span{font-size:28px;line-height:1.1}
+.strip button[aria-pressed=true]{outline:3px solid #fff;outline-offset:-3px}
+.strip .tog{background:#3a2722;border:2px dashed #6b4d45}
+.strip .tog[aria-pressed=true]{background:var(--yellow);color:#2a1712;border-color:var(--yellow);outline:0;text-shadow:none}
+
+.bar{display:flex;gap:8px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#1c1311}
+.bar button{flex:1;min-height:56px;padding:4px;border-radius:18px;background:#3a2722;color:#fff;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.bar button span{font-size:22px;line-height:1.1}
+.bar button.off{background:#fff;color:#2a1712}
+.bar .leave{background:var(--red)}
+.bar .rec{background:var(--yellow);color:#2a1712}
+.bar .rec.on{background:var(--red);color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.7}}
+
+.toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,calc(-100% - 30px));background:#2a1712;color:#fff;padding:10px 18px;border-radius:14px;font-weight:700;transition:transform .25s;z-index:20;max-width:92vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast.show{transform:translate(-50%,0)}
+
+.modal{position:fixed;inset:0;background:rgba(10,6,5,.8);display:grid;place-items:center;z-index:15;padding:16px}
+.modal .box{background:var(--card);color:var(--ink);border-radius:22px;padding:16px;width:min(420px,100%);max-height:100%;overflow:auto}
+.modal video{width:100%;max-height:55vh;border-radius:14px;background:#000;display:block}
+.modal .row button,.modal .row a{flex:1}
+.modal a button{width:100%}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.float{display:none}}
+</style>
+</head>
+<body>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- HOME -->
+<main class="wrap" id="home">
+  <section class="hero">
+    <h1>Voice Party</h1>
+    <p>Video calls where everyone can sound like a chipmunk, look like an alien and blast an air horn. Live.</p>
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="#ffc93c"/><rect x="44" y="22" width="32" height="52" rx="16" fill="#2a1712"/><path d="M34 58a26 26 0 0 0 52 0" stroke="#2a1712" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M60 84v14M46 98h28" stroke="#2a1712" stroke-width="7" stroke-linecap="round"/></svg>
+  </section>
+
+  <div class="card">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="20" placeholder="e.g. Rahul" autocomplete="nickname">
+    <div style="margin-top:14px"><button class="primary" id="newRoom">Start a video call</button></div>
+    <p class="muted" style="margin:16px 0 0">Got a room code from a friend?</p>
+    <div class="row">
+      <input id="joinCode" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:3px;font-weight:800">
+      <button id="join" style="background:var(--yellow);color:#2a1712">Join</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <b>Try the effects first</b>
+    <p class="muted" style="margin:4px 0 0">Play with every voice and face filter on your own, and record a video clip for Instagram or WhatsApp.</p>
+    <button class="link" id="practice">Open the fun lab</button>
+  </div>
+  <p class="tip">Wear earphones so your friends don't hear themselves echo back. Up to 8 people per room; best with 6 or fewer. Works best in Chrome on Android.</p>
+</main>
+
+<!-- CALL / LAB -->
+<section id="room" hidden>
+  <div class="rtop">
+    <div class="grow" id="topInfo"></div>
+    <button id="share">Invite</button>
+  </div>
+  <div id="stage" data-n="1"><div id="floats"></div></div>
+  <div class="tray">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="voice" aria-selected="true">Voice</button>
+      <button role="tab" data-tab="face" aria-selected="false">Face</button>
+      <button role="tab" data-tab="sfx" aria-selected="false">Sounds</button>
+      <button role="tab" data-tab="react" aria-selected="false">React</button>
+    </div>
+    <div class="strip" id="strip"></div>
+  </div>
+  <nav class="bar">
+    <button id="recBtn" class="rec" hidden><span>⏺</span>Record</button>
+    <button id="muteBtn"><span>🎤</span>Mic on</button>
+    <button id="camBtn"><span>📷</span>Camera on</button>
+    <button id="flipBtn"><span>🔄</span>Flip</button>
+    <button id="leaveBtn" class="leave"><span>✖</span>Leave</button>
+  </nav>
+</section>
+
+<div class="modal" id="clipModal" hidden>
+  <div class="box">
+    <b>Your clip</b>
+    <video id="clipVideo" controls playsinline></video>
+    <div class="row"><button id="clipShare" style="background:var(--yellow);color:#2a1712">Share</button><a id="clipSave" download="voice-party-clip.webm"><button>Save</button></a></div>
+    <div class="row"><button id="clipClose">Close</button></div>
+  </div>
+</div>
+
+<script src="peerjs.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k){ try { return localStorage.getItem(k) } catch(e){ return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch(e){} } };
+let toastTimer;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
+
+/* ================= MEDIA SETUP ================= */
+let ctx, micStream, micSrc, inGain, outBus, dest, monitor, sfxBus, myAnalyser, outStream, canvasTrack;
+let current = null; const chains = {};
+let curFx = 'normal', curFace = 'none', muted = false, monitorOn = false;
+let camStream = null, camOn = false, hasCam = false, facing = 'user';
+const camVideo = document.createElement('video'); camVideo.muted = true; camVideo.playsInline = true; camVideo.autoplay = true;
+const canvas = document.createElement('canvas'); canvas.width = 480; canvas.height = 640;
+
+const AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const VIDEO = () => ({ facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } });
+
+async function initMedia(){
+  if (ctx){ if (ctx.state !== 'running') await ctx.resume(); return; }
+  let s;
+  try { s = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: VIDEO() }); hasCam = true; }
+  catch(e){ s = await navigator.mediaDevices.getUserMedia({ audio: AUDIO }); hasCam = false; toast('No camera, so this will be a voice-only call'); }
+  micStream = new MediaStream(s.getAudioTracks());
+  if (hasCam){ camStream = new MediaStream(s.getVideoTracks()); camVideo.srcObject = camStream; camVideo.play().catch(() => {}); camOn = true; }
+
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  micSrc = ctx.createMediaStreamSource(micStream);
+  inGain = ctx.createGain(); outBus = ctx.createGain(); dest = ctx.createMediaStreamDestination();
+  monitor = ctx.createGain(); monitor.gain.value = 0;
+  sfxBus = ctx.createGain(); sfxBus.gain.value = .8;
+  myAnalyser = ctx.createAnalyser(); myAnalyser.fftSize = 512;
+  micSrc.connect(inGain);
+  outBus.connect(dest); outBus.connect(monitor); outBus.connect(myAnalyser);
+  monitor.connect(ctx.destination);
+  sfxBus.connect(dest); sfxBus.connect(ctx.destination);
+  setFx(curFx);
+  if (ctx.state !== 'running') await ctx.resume();
+
+  initGL();
+  canvasTrack = canvas.captureStream(24).getVideoTracks()[0];
+  canvasTrack.enabled = camOn;
+  outStream = new MediaStream([dest.stream.getAudioTracks()[0], canvasTrack]);
+  renderLoop();
+}
+
+function stopMedia(){
+  if (!ctx) return;
+  cancelAnimationFrame(rafId);
+  micStream.getTracks().forEach(t => t.stop());
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  if (canvasTrack) canvasTrack.stop();
+  camVideo.srcObject = null; camStream = null; camOn = false;
+  ctx.close(); ctx = null;
+  for (const k in chains) delete chains[k];
+  current = null;
+}
+
+/* ================= FACE FILTERS (WebGL) ================= */
+const FACES = [
+  { id:'none',    name:'Normal',    e:'🙂', c:'#8a7a74' },
+  { id:'big',     name:'Big face',  e:'🤯', c:'#ff8a00' },
+  { id:'tiny',    name:'Tiny face', e:'🐜', c:'#ff6fa8' },
+  { id:'twins',   name:'Twins',     e:'👯', c:'#e76f51' },
+  { id:'jelly',   name:'Jelly',     e:'🫠', c:'#9b5de5' },
+  { id:'swirl',   name:'Swirl',     e:'🌀', c:'#00a6d6' },
+  { id:'thermal', name:'Thermal',   e:'🔥', c:'#c2251b' },
+  { id:'comic',   name:'Comic',     e:'💥', c:'#e0a100' },
+  { id:'pixel',   name:'Pixel',     e:'👾', c:'#5b6c8f' },
+  { id:'alien',   name:'Alien',     e:'👽', c:'#3fae3a' },
+  { id:'film',    name:'Old film',  e:'🎞️', c:'#6d597a' },
+  { id:'disco',   name:'Disco',     e:'🪩', c:'#2a9d8f' },
+];
+const faceById = Object.fromEntries(FACES.map((f, i) => [f.id, Object.assign(f, { mode: i })]));
+
+const FRAG = `precision mediump float;
+varying vec2 uv; uniform sampler2D tex; uniform float mode, t; uniform vec2 res;
+vec3 S(vec2 q){ return texture2D(tex, clamp(q, 0.0, 1.0)).rgb; }
+float L(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
+const vec2 C = vec2(.5, .55);
+vec2 warp(vec2 q, float k, float R){
+  vec2 a = vec2(res.x / res.y, 1.0); vec2 d = (q - C) * a; float r = max(length(d), 1e-4);
+  if (r < R) d *= pow(r / R, k - 1.0);
+  return d / a + C;
+}
+vec3 hue(vec3 c, float a){ const vec3 k = vec3(.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
+void main(){
+  vec2 q = uv; vec3 c;
+  if (mode < .5) c = S(q);
+  else if (mode < 1.5) c = S(warp(q, 1.9, .45));
+  else if (mode < 2.5) c = S(warp(q, .5, .45));
+  else if (mode < 3.5){ if (q.x > .5) q.x = 1.0 - q.x; c = S(q); }
+  else if (mode < 4.5){ q.x += sin(q.y * 18.0 + t * 4.0) * .025; q.y += sin(q.x * 14.0 + t * 3.0) * .02; c = S(q); }
+  else if (mode < 5.5){
+    vec2 a = vec2(res.x / res.y, 1.0); vec2 d = (q - C) * a; float r = length(d), R = .5;
+    if (r < R){ float g = (1.0 - r / R); float ang = g * g * 4.0 * sin(t * .9); float s = sin(ang), co = cos(ang); d = vec2(d.x * co - d.y * s, d.x * s + d.y * co); }
+    c = S(d / a + C);
+  }
+  else if (mode < 6.5){
+    float l = L(S(q));
+    c = l < .33 ? mix(vec3(0., 0., .35), vec3(.75, 0., .8), l * 3.0) : l < .66 ? mix(vec3(.75, 0., .8), vec3(1., .45, 0.), (l - .33) * 3.0) : mix(vec3(1., .45, 0.), vec3(1., 1., .65), (l - .66) * 3.0);
+  }
+  else if (mode < 7.5){
+    vec2 px = 2.0 / res;
+    float e = abs(L(S(q + vec2(px.x, 0.))) - L(S(q - vec2(px.x, 0.)))) + abs(L(S(q + vec2(0., px.y))) - L(S(q - vec2(0., px.y))));
+    vec3 b = floor(S(q) * 4.0) / 4.0 + .12;
+    c = b * (1.0 - smoothstep(.1, .25, e * 2.0));
+  }
+  else if (mode < 8.5){ vec2 b = res / 14.0; c = S((floor(q * b) + .5) / b); }
+  else if (mode < 9.5){ float l = L(S(q)); c = vec3(l * .45, l * 1.15 + .06, l * .5); }
+  else if (mode < 10.5){
+    float l = L(S(q)); c = vec3(l * 1.07, l * .9, l * .7);
+    float n = fract(sin(dot(q * (t + 1.0), vec2(12.9898, 78.233))) * 43758.5453);
+    c += (n - .5) * .14; c *= 1.0 - length(q - .5) * .9; c *= .93 + .07 * sin(t * 40.0);
+  }
+  else c = hue(S(q) * 1.15, t * 2.5);
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+let gl, uMode, uT, uRes, tex, rafId, ctx2d = null;
+function initGL(){
+  gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, alpha: false, antialias: false });
+  if (!gl){ ctx2d = canvas.getContext('2d'); return; }
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 uv; void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }'));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(p); gl.useProgram(p);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(p, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  uMode = gl.getUniformLocation(p, 'mode'); uT = gl.getUniformLocation(p, 't'); uRes = gl.getUniformLocation(p, 'res');
+  tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+}
+const t0 = performance.now();
+function renderLoop(){
+  rafId = requestAnimationFrame(renderLoop);
+  if (!camOn || camVideo.readyState < 2 || !camVideo.videoWidth) return;
+  const vw = camVideo.videoWidth, vh = camVideo.videoHeight, sc = Math.min(1, 640 / Math.max(vw, vh));
+  const w = Math.round(vw * sc), h = Math.round(vh * sc);
+  if (canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; if (gl) gl.viewport(0, 0, w, h); }
+  if (gl){
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, camVideo);
+    gl.uniform1f(uMode, faceById[curFace].mode); gl.uniform1f(uT, (performance.now() - t0) / 1000); gl.uniform2f(uRes, w, h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  } else ctx2d.drawImage(camVideo, 0, 0, w, h);
+}
+function setFace(id){
+  if (!faceById[id]) return;
+  if (!gl && ctx && id !== 'none'){ toast('Face filters are not supported on this phone'); return; }
+  curFace = id; store.set('vp-face', id);
+  broadcast({ t:'face', face:id }); drawStrip(); updateSelf();
+}
+async function setCam(on){
+  if (!hasCam) return;
+  if (on){
+    try { camStream = await navigator.mediaDevices.getUserMedia({ video: VIDEO() }); }
+    catch(e){ toast('Could not turn on the camera'); return; }
+    camVideo.srcObject = camStream; camVideo.play().catch(() => {});
+  } else if (camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  camOn = on; if (canvasTrack) canvasTrack.enabled = on;
+  broadcast({ t:'cam', cam:on }); updateBar(); updateSelf();
+}
+async function flipCam(){
+  if (!hasCam) return;
+  facing = facing === 'user' ? 'environment' : 'user';
+  if (camOn){ if (camStream) camStream.getTracks().forEach(t => t.stop()); camOn = false; await setCam(true); }
+  updateSelf();
+}
+
+/* ================= VOICE EFFECTS (Web Audio) ================= */
+const node = n => ({ input: n, output: n });
+function chain(...parts){ for (let i = 0; i < parts.length - 1; i++) parts[i].output.connect(parts[i+1].input); return { input: parts[0].input, output: parts[parts.length-1].output }; }
+function gain(v){ const g = ctx.createGain(); g.gain.value = v; return node(g); }
+function filter(type, f, q = 0.7, g = 0){ const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = g; return node(b); }
+function distort(k){ const s = ctx.createWaveShaper(), n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++){ const x = i*2/n - 1; c[i] = (3 + k) * x * 20 * Math.PI/180 / (Math.PI + k*Math.abs(x)); } s.curve = c; s.oversample = '2x'; return node(s); }
+function mix(dry, wetPart, wet){
+  const i = ctx.createGain(), o = ctx.createGain(), d = ctx.createGain(), w = ctx.createGain();
+  d.gain.value = dry; w.gain.value = wet;
+  i.connect(d).connect(o); i.connect(wetPart.input); wetPart.output.connect(w).connect(o);
+  return { input: i, output: o };
+}
+function echo(time, fb){ const d = ctx.createDelay(2), g = ctx.createGain(); d.delayTime.value = time; g.gain.value = fb; d.connect(g).connect(d); return node(d); }
+function reverb(seconds){
+  const c = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++){ const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random()*2 - 1) * Math.pow(1 - i/len, 3); }
+  c.buffer = b; return node(c);
+}
+function ring(freq, type = 'sine'){ const g = ctx.createGain(); g.gain.value = 0; const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; o.connect(g.gain); o.start(); return node(g); }
+function vibrato(rate, depth){
+  const d = ctx.createDelay(0.2); d.delayTime.value = depth * 1.5;
+  const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rate; lg.gain.value = depth;
+  l.connect(lg).connect(d.delayTime); l.start(); return node(d);
+}
+function comb(time, fb){ const d = ctx.createDelay(0.1), g = ctx.createGain(); d.delayTime.value = time; g.gain.value = fb; d.connect(g).connect(d); return mix(1, node(d), 0.8); }
+function hiss(level){
+  const len = ctx.sampleRate * 2, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random()*2 - 1;
+  const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start();
+  const g = ctx.createGain(); g.gain.value = level; s.connect(g); return g;
+}
+// Real-time pitch shifter: two crossfaded delay lines with ramping delay times. ratio 2 = an octave up.
+function pitch(ratio){
+  const bufT = 0.1, fadeT = 0.05, sr = ctx.sampleRate, len = Math.round(bufT*sr), fl = Math.round(fadeT*sr);
+  const mk = f => { const b = ctx.createBuffer(1, len, sr), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = f(i); return b; };
+  const down = mk(i => i/len), up = mk(i => (len - i)/len);
+  const fade = mk(i => i < fl ? Math.sqrt(i/fl) : Math.sqrt(Math.max(0, 1 - (i - fl)/(len - fl))));
+  const src = b => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; return s; };
+  const input = ctx.createGain(), output = ctx.createGain();
+  const m1 = src(down), m2 = src(down), m3 = src(up), m4 = src(up), f1 = src(fade), f2 = src(fade);
+  const g = [0,0,0,0].map(() => ctx.createGain());
+  const isUp = ratio >= 1;
+  g[0].gain.value = g[1].gain.value = isUp ? 0 : 1;
+  g[2].gain.value = g[3].gain.value = isUp ? 1 : 0;
+  m1.connect(g[0]); m2.connect(g[1]); m3.connect(g[2]); m4.connect(g[3]);
+  const mg1 = ctx.createGain(), mg2 = ctx.createGain();
+  mg1.gain.value = mg2.gain.value = Math.abs(ratio - 1) * bufT;
+  g[0].connect(mg1); g[2].connect(mg1); g[1].connect(mg2); g[3].connect(mg2);
+  const d1 = ctx.createDelay(1), d2 = ctx.createDelay(1);
+  d1.delayTime.value = d2.delayTime.value = 0;
+  mg1.connect(d1.delayTime); mg2.connect(d2.delayTime);
+  const x1 = ctx.createGain(), x2 = ctx.createGain(); x1.gain.value = x2.gain.value = 0;
+  f1.connect(x1.gain); f2.connect(x2.gain);
+  input.connect(d1); input.connect(d2); d1.connect(x1); d2.connect(x2); x1.connect(output); x2.connect(output);
+  const t = ctx.currentTime + 0.05, t2 = t + bufT - fadeT;
+  m1.start(t); m3.start(t); f1.start(t); m2.start(t2); m4.start(t2); f2.start(t2);
+  return { input, output };
+}
+
+const EFFECTS = [
+  { id:'normal',   name:'Normal',   e:'🙂', c:'#8a7a74', build: () => gain(1) },
+  { id:'chipmunk', name:'Chipmunk', e:'🐿️', c:'#ff8a00', build: () => chain(pitch(1.8), gain(1.1)) },
+  { id:'baby',     name:'Baby',     e:'👶', c:'#ff6fa8', build: () => chain(filter('highpass', 220), pitch(1.4), gain(1.1)) },
+  { id:'giant',    name:'Giant',    e:'🗿', c:'#5b6c8f', build: () => chain(pitch(0.72), filter('lowshelf', 200, 0.7, 6)) },
+  { id:'monster',  name:'Monster',  e:'👹', c:'#c2251b', build: () => chain(pitch(0.55), distort(18), filter('lowpass', 3200), gain(0.8)) },
+  { id:'robot',    name:'Robot',    e:'🤖', c:'#2a9d8f', build: () => chain(comb(0.011, 0.55), ring(50), gain(1.6)) },
+  { id:'alien',    name:'Alien',    e:'👽', c:'#3fae3a', build: () => chain(pitch(1.3), vibrato(7, 0.003), mix(0.75, ring(650), 0.45)) },
+  { id:'wobble',   name:'Wobbly',   e:'🥴', c:'#9b5de5', build: () => chain(vibrato(1.3, 0.012), gain(1)) },
+  { id:'echo',     name:'Echo',     e:'🏔️', c:'#00a6d6', build: () => mix(1, chain(echo(0.32, 0.45)), 0.55) },
+  { id:'stadium',  name:'Stadium',  e:'🏟️', c:'#e76f51', build: () => mix(0.8, reverb(2.8), 0.7) },
+  { id:'radio',    name:'Radio',    e:'📻', c:'#6d597a', build: () => { const c = chain(filter('highpass', 600), filter('lowpass', 2800), distort(40), gain(0.7)); hiss(0.012).connect(c.output); return c; } },
+  { id:'ghost',    name:'Ghost',    e:'👻', c:'#4a4e69', build: () => chain(pitch(0.82), vibrato(4, 0.002), mix(0.35, reverb(3.5), 1), mix(1, echo(0.25, 0.35), 0.35)) },
+];
+const fxById = Object.fromEntries(EFFECTS.map(f => [f.id, f]));
+
+function setFx(id){
+  if (!fxById[id]) return;
+  curFx = id; store.set('vp-fx', id);
+  if (ctx){
+    if (current){ try { inGain.disconnect(current.input); } catch(e){} try { current.output.disconnect(outBus); } catch(e){} }
+    current = chains[id] || (chains[id] = fxById[id].build());
+    inGain.connect(current.input); current.output.connect(outBus);
+  }
+  broadcast({ t:'fx', fx:id }); drawStrip(); updateSelf();
+}
+
+/* ================= SOUNDBOARD ================= */
+function env(p, t, peak, a, hold, r){ p.setValueAtTime(0, t); p.linearRampToValueAtTime(peak, t + a); p.setValueAtTime(peak, t + a + hold); p.linearRampToValueAtTime(0, t + a + hold + r); }
+function osc(type, f, t, dur, out, peak = .3){ const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); env(g.gain, t, peak, .01, Math.max(0, dur - .06), .05); o.connect(g).connect(out); o.start(t); o.stop(t + dur + .1); return o; }
+let noiseBuf;
+function noise(t, dur, out, peak){
+  if (!noiseBuf || noiseBuf.sampleRate !== ctx.sampleRate){ const len = ctx.sampleRate*2; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random()*2 - 1; }
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = noiseBuf; s.loop = true;
+  g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(g).connect(out); s.start(t); s.stop(t + dur + .05); return g;
+}
+function bus(...fx){ const p = chain(...fx); p.output.connect(sfxBus); return p.input; }
+
+const SFX = [
+  { id:'horn', name:'Air horn', e:'📯', play(t){ const o = bus(filter('peaking', 1800, 1, 6), distort(6), gain(.5));
+      [[0,.12],[.18,.12],[.36,.12],[.54,.75]].forEach(([s,d]) => [466, 470, 233].forEach(f => osc('sawtooth', f, t+s, d, o, .25))); } },
+  { id:'drum', name:'Ba dum tss', e:'🥁', play(t){ const o = bus(gain(1));
+      [[0,180],[.2,130]].forEach(([s,f]) => { const x = osc('sine', f, t+s, .22, o, .8); x.frequency.exponentialRampToValueAtTime(f/2, t+s+.2); noise(t+s, .12, o, .15); });
+      noise(t+.45, 1.4, bus(filter('highpass', 7000), gain(1)), .5); } },
+  { id:'boing', name:'Boing', e:'🪀', play(t){ const o = bus(gain(1)), x = osc('triangle', 300, t, .9, o, .45);
+      const n = 120, c = new Float32Array(n); for (let i = 0; i < n; i++){ const s = i/n*.9; c[i] = 250 + s*500 + 180*Math.sin(2*Math.PI*14*s)*Math.exp(-3*s); }
+      x.frequency.setValueCurveAtTime(c, t, .9); } },
+  { id:'laser', name:'Pew pew', e:'🔫', play(t){ const o = bus(filter('lowpass', 3500), gain(.6));
+      [0,.2,.4].forEach(s => { const x = osc('square', 1800, t+s, .18, o, .3); x.frequency.exponentialRampToValueAtTime(140, t+s+.18); }); } },
+  { id:'sad', name:'Sad trombone', e:'🎺', play(t){ const o = bus(filter('lowpass', 1400), gain(.8));
+      [[392,0,.4],[370,.45,.4],[349,.9,.4],[330,1.35,1.3]].forEach(([f,s,d], i) => { const x = osc('sawtooth', f, t+s, d, o, .3);
+        if (i === 3){ const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 6; lg.gain.value = 9; l.connect(lg).connect(x.frequency); l.start(t+s+.3); l.stop(t+s+d); } }); } },
+  { id:'clap', name:'Applause', e:'👏', play(t){
+      for (let i = 0; i < 70; i++){ const s = t + Math.random()*2.2, f = 900 + Math.random()*1800;
+        noise(s, .05, bus(filter('bandpass', f, 1.2), gain(1)), .15 + Math.random()*.35*(1 - (s - t)/2.6)); } } },
+  { id:'drama', name:'Dun dun dun', e:'😱', play(t){ const o = bus(filter('lowpass', 1600), gain(.7));
+      [[[196,233,294],0,.3],[[185,220,277],.38,.3],[[175,208,262],.76,1.6]].forEach(([fs,s,d]) => fs.forEach(f => { osc('sawtooth', f, t+s, d, o, .16); osc('sawtooth', f/2, t+s, d, o, .12); })); } },
+  { id:'crickets', name:'Crickets', e:'🦗', play(t){ const o = bus(gain(.5));
+      for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) osc('sine', 4400, t + k*.55 + j*.07, .045, o, .25); } },
+];
+function playSfx(id){
+  const s = SFX.find(x => x.id === id); if (!s || !ctx) return;
+  s.play(ctx.currentTime + .02);
+  broadcast({ t:'sfx', id });
+}
+
+/* ================= REACTIONS ================= */
+const REACTS = ['😂','❤️','🔥','👏','😮','💀','🎉','🤡','😭','👀'];
+function showReact(i){
+  const e = REACTS[i]; if (!e) return;
+  const s = document.createElement('span'); s.className = 'float'; s.textContent = e;
+  s.style.left = (8 + Math.random()*76) + '%';
+  $('floats').appendChild(s);
+  const kill = () => s.remove(); s.addEventListener('animationend', kill); setTimeout(kill, 3500);
+}
+function react(i){ showReact(i); broadcast({ t:'react', i }); }
+
+/* ================= TRAY (tabs + effect strip) ================= */
+let tab = 'voice';
+function drawStrip(){
+  let h = '';
+  if (tab === 'voice'){
+    h = `<button class="tog" data-act="monitor" aria-pressed="${monitorOn}"><span>🎧</span>Hear me</button>` +
+      EFFECTS.map(f => `<button data-act="fx" data-id="${f.id}" style="--c:${f.c}" aria-pressed="${f.id === curFx}"><span>${f.e}</span>${f.name}</button>`).join('');
+  } else if (tab === 'face'){
+    h = FACES.map(f => `<button data-act="face" data-id="${f.id}" style="--c:${f.c}" aria-pressed="${f.id === curFace}"><span>${f.e}</span>${f.name}</button>`).join('');
+  } else if (tab === 'sfx'){
+    h = SFX.map(s => `<button data-act="sfx" data-id="${s.id}"><span>${s.e}</span>${s.name}</button>`).join('');
+  } else {
+    h = REACTS.map((e, i) => `<button data-act="react" data-id="${i}" aria-label="React ${e}"><span>${e}</span></button>`).join('');
+  }
+  const st = $('strip'), keep = st.dataset.tab === tab ? st.scrollLeft : 0;
+  st.innerHTML = h; st.dataset.tab = tab; st.scrollLeft = keep;
+}
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  drawStrip();
+});
+$('strip').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  if (a === 'fx') setFx(id);
+  else if (a === 'face') setFace(id);
+  else if (a === 'sfx') playSfx(id);
+  else if (a === 'react') react(+id);
+  else if (a === 'monitor'){ setMonitor(!monitorOn); if (monitorOn) toast('Only with earphones in, or it will screech!'); }
+});
+
+/* ================= TILES ================= */
+const selfTile = document.createElement('div');
+selfTile.className = 'tile'; selfTile.innerHTML = '<div class="off"></div><div class="lbl"></div>';
+selfTile.prepend(canvas);
+function updateSelf(){
+  canvas.classList.toggle('mirror', facing === 'user');
+  selfTile.querySelector('.off').hidden = camOn;
+  selfTile.querySelector('.off').textContent = fxById[curFx].e;
+  selfTile.querySelector('.lbl').textContent = `${mode === 'lab' ? 'You' : (myName || 'You') + ' (you)'} · ${fxById[curFx].e}${curFace !== 'none' ? ' ' + faceById[curFace].e : ''} ${muted ? '🔇' : ''}`;
+}
+function makeTile(p){
+  const el = document.createElement('div'); el.className = 'tile';
+  el.innerHTML = '<video playsinline autoplay></video><div class="off"></div><div class="lbl"></div>';
+  p.tile = el; p.video = el.querySelector('video');
+  $('stage').insertBefore(el, $('floats'));
+  layout();
+}
+function updateTile(p){
+  if (!p.tile) return;
+  p.tile.querySelector('.off').hidden = p.cam;
+  p.tile.querySelector('.off').textContent = fxById[p.fx].e;
+  p.tile.querySelector('.lbl').textContent = `${p.name} · ${fxById[p.fx].e}${faceById[p.face] && p.face !== 'none' ? ' ' + faceById[p.face].e : ''} ${p.muted ? '🔇' : ''}`;
+}
+function layout(){
+  const n = mode === 'call' ? 1 + people.size : 1;
+  $('stage').dataset.n = Math.min(n, 8);
+  let w = $('stage').querySelector('.wait');
+  const waiting = mode === 'call' && people.size === 0;
+  if (waiting && !w){ w = document.createElement('div'); w.className = 'wait'; w.textContent = 'Waiting for friends. Tap Invite and send them the link.'; $('stage').appendChild(w); }
+  if (!waiting && w) w.remove();
+}
+
+/* ================= CALLS (PeerJS mesh) ================= */
+const MAX = 8, PREFIX = 'voiceparty-v2-';
+const PEER_OPTS = Object.assign({ debug: 0 }, window.PEER_OPTS || {});
+let peer = null, mySlot = 0, roomCode = '', mode = 'home', myName = '';
+const people = new Map(); // peerId -> {name, fx, face, cam, muted, conn, call, tile, video, analyser, seen}
+let pingTimer, levelRaf, wakeLock;
+
+const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from({ length: 5 }, () => ALPH[Math.floor(Math.random()*ALPH.length)]).join('');
+const slotOf = id => +id.slice(id.lastIndexOf('-') + 1);
+const idFor = n => `${PREFIX}${roomCode}-${n}`;
+
+function openPeer(id){
+  return new Promise((res, rej) => {
+    const p = new Peer(id, PEER_OPTS); let ok = false;
+    p.on('open', () => { ok = true; res(p); });
+    p.on('error', e => { if (!ok){ p.destroy(); rej(e); } });
+  });
+}
+async function claimSlot(){
+  for (let n = 1; n <= MAX; n++){
+    try { const p = await openPeer(idFor(n)); mySlot = n; return p; }
+    catch(e){ if (e.type !== 'unavailable-id') throw e; }
+  }
+  throw Object.assign(new Error('full'), { type: 'room-full' });
+}
+
+function broadcast(msg){ for (const p of people.values()) if (p.conn && p.conn.open) try { p.conn.send(msg); } catch(e){} }
+const hello = () => ({ t:'hello', name: myName, fx: curFx, face: curFace, cam: camOn, muted });
+
+function getP(id){
+  let p = people.get(id);
+  if (!p){ p = { name: 'Friend', fx: 'normal', face: 'none', cam: true, muted: false, seen: Date.now(), fresh: true }; people.set(id, p); makeTile(p); updateTile(p); }
+  return p;
+}
+function removeP(id, quiet){
+  const p = people.get(id); if (!p) return;
+  people.delete(id);
+  try { p.call && p.call.close(); } catch(e){}
+  try { p.conn && p.conn.close(); } catch(e){}
+  if (p.video) p.video.srcObject = null;
+  if (p.tile) p.tile.remove();
+  if (!quiet) toast(`${p.name} left`);
+  layout();
+}
+
+function setupConn(conn){
+  const id = conn.peer;
+  conn.on('open', () => {
+    const p = getP(id); p.conn = conn; p.seen = Date.now();
+    conn.send(hello());
+    // the person with the higher slot number places the call, so there is exactly one call per pair
+    if (mySlot > slotOf(id) && !p.call) setupCall(peer.call(id, outStream, { metadata: { name: myName } }));
+  });
+  conn.on('data', m => {
+    const p = people.get(id); if (!p || !m || typeof m !== 'object') return; p.seen = Date.now();
+    if (m.t === 'hello'){ p.name = String(m.name || 'Friend').slice(0, 20); p.fx = fxById[m.fx] ? m.fx : 'normal'; p.face = faceById[m.face] ? m.face : 'none'; p.cam = m.cam !== false; p.muted = !!m.muted; if (p.fresh){ p.fresh = false; toast(`${p.name} joined`); } }
+    else if (m.t === 'fx' && fxById[m.fx]) p.fx = m.fx;
+    else if (m.t === 'face' && faceById[m.face]) p.face = m.face;
+    else if (m.t === 'cam') p.cam = !!m.cam;
+    else if (m.t === 'mute') p.muted = !!m.muted;
+    else if (m.t === 'sfx'){ const s = SFX.find(x => x.id === m.id); if (s) toast(`${p.name}: ${s.e} ${s.name}`); }
+    else if (m.t === 'react') showReact(+m.i);
+    if (m.t !== 'ping') updateTile(p);
+  });
+  conn.on('close', () => { const p = people.get(id); if (p && p.conn === conn) removeP(id); });
+  conn.on('error', () => {});
+}
+
+function capBitrate(call){
+  // keep video light so 5-6 friends can all send to each other on mobile data
+  const pc = call.peerConnection; if (!pc) return;
+  for (const s of pc.getSenders()){
+    if (!s.track || s.track.kind !== 'video') continue;
+    const prm = s.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+    prm.encodings[0].maxBitrate = people.size > 3 ? 300000 : 500000;
+    prm.encodings[0].maxFramerate = 24;
+    s.setParameters(prm).catch(() => {});
+  }
+}
+
+function setupCall(call){
+  const id = call.peer, p = getP(id);
+  if (p.call && p.call !== call) try { p.call.close(); } catch(e){}
+  p.call = call;
+  call.on('stream', stream => {
+    if (p.stream === stream) return; p.stream = stream;
+    p.video.srcObject = stream; p.video.play().catch(() => toast('Tap the screen to hear your friends'));
+    try { const a = ctx.createAnalyser(); a.fftSize = 512; ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(a); p.analyser = a; } catch(e){}
+    capBitrate(call);
+  });
+  call.on('close', () => { if (p.call === call) p.call = null; });
+  call.on('error', () => {});
+}
+
+async function joinRoom(code){
+  roomCode = code; mode = 'call';
+  showRoom();
+  setTop('Connecting…');
+  try { peer = await claimSlot(); }
+  catch(e){
+    setTop(e.type === 'room-full' ? 'This room is full (8 people max)' :
+      ['network','server-error','socket-error','socket-closed'].includes(e.type) ? 'Could not reach the call server. Check your internet.' : 'Something went wrong: ' + (e.type || e.message));
+    return;
+  }
+  peer.on('connection', setupConn);
+  peer.on('call', call => { call.answer(outStream); setupCall(call); });
+  peer.on('disconnected', () => { if (mode === 'call' && peer && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch(e){} }, 1000); });
+  peer.on('error', e => { if (e.type !== 'peer-unavailable') console.warn(e.type); });
+  history.replaceState(null, '', '#' + code);
+  setTop();
+  for (let n = 1; n <= MAX; n++) if (n !== mySlot) setupConn(peer.connect(idFor(n), { reliable: true }));
+  pingTimer = setInterval(() => {
+    broadcast({ t:'ping' });
+    const now = Date.now(); for (const [id, p] of people) if (now - p.seen > 15000) removeP(id);
+  }, 4000);
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+}
+
+function setTop(msg){
+  const el = $('topInfo');
+  if (mode === 'lab') el.innerHTML = `<small>Fun lab</small><span class="code" style="letter-spacing:0">${recording() ? '<span style="color:#ff6b4f">● Recording</span>' : 'Try everything'}</span>`;
+  else el.innerHTML = `<small>${msg ? esc(msg) : 'Room code'}</small><span class="code">${esc(roomCode)}</span>`;
+}
+
+/* ================= LEVEL GLOW ================= */
+const lvlBuf = new Uint8Array(512);
+function level(a){ a.getByteTimeDomainData(lvlBuf); let m = 0; for (let i = 0; i < lvlBuf.length; i++){ const v = Math.abs(lvlBuf[i] - 128); if (v > m) m = v; } return Math.min(1, m / 60); }
+let lastLvl = 0;
+function levels(now){
+  levelRaf = requestAnimationFrame(levels);
+  if (!ctx || now - lastLvl < 66) return; lastLvl = now;
+  selfTile.style.setProperty('--lvl', (muted ? 0 : level(myAnalyser)).toFixed(2));
+  for (const p of people.values()) if (p.analyser && p.tile) p.tile.style.setProperty('--lvl', level(p.analyser).toFixed(2));
+}
+
+/* ================= SCREENS ================= */
+function showRoom(){
+  $('home').hidden = true; $('room').hidden = false;
+  const lab = mode === 'lab';
+  $('share').hidden = lab; $('recBtn').hidden = !lab; $('muteBtn').hidden = lab;
+  $('stage').insertBefore(selfTile, $('floats'));
+  setMonitor(false); setMute(false);
+  updateBar(); updateSelf(); setTop(); layout(); drawStrip();
+  cancelAnimationFrame(levelRaf); levelRaf = requestAnimationFrame(levels);
+}
+function goHome(){
+  mode = 'home';
+  clearInterval(pingTimer); cancelAnimationFrame(levelRaf);
+  for (const id of [...people.keys()]) removeP(id, true);
+  if (peer){ peer.destroy(); peer = null; }
+  if (wakeLock){ wakeLock.release().catch(() => {}); wakeLock = null; }
+  if (recording()) rec.stop();
+  stopMedia();
+  $('stage').querySelectorAll('.wait').forEach(w => w.remove());
+  $('room').hidden = true; $('home').hidden = false;
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+function updateBar(){
+  $('muteBtn').innerHTML = muted ? '<span>🔇</span>Mic off' : '<span>🎤</span>Mic on';
+  $('muteBtn').classList.toggle('off', muted);
+  $('camBtn').innerHTML = camOn ? '<span>📷</span>Camera on' : '<span>🚫</span>Camera off';
+  $('camBtn').classList.toggle('off', !camOn);
+  $('camBtn').disabled = $('flipBtn').disabled = !hasCam;
+}
+function setMute(v){ muted = v; if (inGain) inGain.gain.value = v ? 0 : 1; broadcast({ t:'mute', muted: v }); updateBar(); updateSelf(); }
+function setMonitor(v){ monitorOn = v; if (monitor) monitor.gain.value = v ? 1 : 0; if (tab === 'voice') drawStrip(); }
+
+function needName(){
+  myName = $('name').value.trim();
+  if (!myName){ $('name').focus(); toast('Type your name first'); return false; }
+  store.set('vp-name', myName); return true;
+}
+async function start(fn){
+  try { await initMedia(); }
+  catch(e){ console.warn(e); toast('Please allow the microphone and camera'); return; }
+  fn();
+}
+
+$('name').value = store.get('vp-name') || '';
+const hashCode = location.hash.slice(1).toUpperCase();
+if (/^[A-Z0-9]{5}$/.test(hashCode)){ $('joinCode').value = hashCode; $('join').textContent = 'Join call'; }
+curFx = fxById[store.get('vp-fx')] ? store.get('vp-fx') : 'normal';
+curFace = faceById[store.get('vp-face')] ? store.get('vp-face') : 'none';
+
+$('newRoom').onclick = () => { if (needName()) start(() => joinRoom(newCode())); };
+$('join').onclick = () => {
+  const c = $('joinCode').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{5}$/.test(c)){ toast('Room codes have 5 letters'); $('joinCode').focus(); return; }
+  if (needName()) start(() => joinRoom(c));
+};
+$('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
+$('practice').onclick = () => start(() => { mode = 'lab'; roomCode = ''; showRoom(); });
+$('muteBtn').onclick = () => setMute(!muted);
+$('camBtn').onclick = () => setCam(!camOn);
+$('flipBtn').onclick = flipCam;
+$('leaveBtn').onclick = goHome;
+document.addEventListener('click', () => { for (const p of people.values()) if (p.video && p.video.paused && p.video.srcObject) p.video.play().catch(() => {}); if (ctx && ctx.state === 'suspended') ctx.resume(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state === 'suspended') ctx.resume(); });
+
+$('share').onclick = async () => {
+  const url = location.origin + location.pathname + '#' + roomCode;
+  const text = `Join my Voice Party video call! Room code: ${roomCode}`;
+  try { if (navigator.share){ await navigator.share({ title: 'Voice Party', text, url }); return; } } catch(e){ if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Invite link copied'); } catch(e){ toast('Room code: ' + roomCode); }
+};
+
+/* ================= RECORD A CLIP (lab) ================= */
+let rec, recChunks = [], recTimer, recFile, recUrl;
+const recording = () => rec && rec.state === 'recording';
+$('recBtn').onclick = () => {
+  if (recording()){ rec.stop(); return; }
+  if (!window.MediaRecorder){ toast('Recording is not supported on this phone'); return; }
+  recChunks = [];
+  const type = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  rec = new MediaRecorder(outStream, type ? { mimeType: type, videoBitsPerSecond: 2500000 } : {});
+  rec.ondataavailable = e => e.data.size && recChunks.push(e.data);
+  rec.onstop = () => {
+    clearInterval(recTimer);
+    $('recBtn').classList.remove('on'); $('recBtn').innerHTML = '<span>⏺</span>Record'; setTop();
+    if (!recChunks.length) return;
+    const mime = rec.mimeType || 'video/webm', ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(recChunks, { type: mime });
+    if (recUrl) URL.revokeObjectURL(recUrl); recUrl = URL.createObjectURL(blob);
+    recFile = new File([blob], `voice-party-${Date.now()}.${ext}`, { type: mime });
+    $('clipVideo').src = recUrl; $('clipSave').href = recUrl; $('clipSave').download = recFile.name;
+    if (mode === 'lab') $('clipModal').hidden = false;
+  };
+  rec.start(250);
+  const tStart = Date.now();
+  $('recBtn').classList.add('on'); setTop();
+  recTimer = setInterval(() => { const s = Math.floor((Date.now() - tStart)/1000); $('recBtn').innerHTML = `<span>⏹</span>Stop ${s}s`; if (s >= 30) rec.stop(); }, 250);
+};
+$('clipShare').onclick = async () => {
+  if (!recFile) return;
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [recFile] })) await navigator.share({ files: [recFile], title: 'Voice Party clip' });
+    else toast('Sharing not supported here. Tap Save instead.');
+  } catch(e){ if (e.name !== 'AbortError') toast('Could not share. Tap Save instead.'); }
+};
+$('clipClose').onclick = () => { $('clipModal').hidden = true; $('clipVideo').pause(); };
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__vp = { people, level, get peer(){ return peer; }, get gl(){ return !!gl; }, setFace, setFx, setCam, react, playSfx, canvas };
+}
+</script>
+</body>
+</html>

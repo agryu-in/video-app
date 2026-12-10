@@ -1,0 +1,15 @@
+{
+  "name": "Voice Party",
+  "short_name": "Voice Party",
+  "description": "Group video calls with live funny voice effects, face filters and a soundboard.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff3ea",
+  "theme_color": "#ff4f2e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
