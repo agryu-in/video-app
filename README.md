@@ -6,7 +6,7 @@ A group video call app for friends (up to 8 people, best with 5–6). During the
 
 | Tab | What it does |
 |---|---|
-| **Voice** | 14 voices: Normal, **Velvet** and **Midnight** (deep, smooth male voices), Chipmunk, Baby, Giant, Monster, Robot, Alien, Wobbly, Echo, Stadium, Radio, Ghost. Also a "Hear me" switch (only use it with earphones). |
+| **Voice** | 15 voices: Normal, **Velvet** and **Midnight** (deep, smooth male voices), **One** (copies the pitch and tone of a real voice recording, adjusting to whoever is talking), Chipmunk, Baby, Giant, Monster, Robot, Alien, Wobbly, Echo, Stadium, Radio, Ghost. Also a "Hear me" switch (only use it with earphones). |
 | **Face** | 12 video filters: Normal, Big face, Tiny face, Twins, Jelly, Swirl, Thermal, Comic, Pixel, Alien, Old film, Disco |
 | **Sounds** | Soundboard everyone hears: Air horn, Ba dum tss, Boing, Pew pew, Sad trombone, Applause, Dun dun dun, Crickets |
 | **React** | Emojis that float up on everyone's screen |
