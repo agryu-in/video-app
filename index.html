@@ -106,6 +106,23 @@ label{font-weight:700;display:block;margin-bottom:6px}
 .modal .row button,.modal .row a{flex:1}
 .modal a button{width:100%}
 
+/* full-screen view of one person */
+#room.focus{padding-top:0}
+#room.focus .rtop,#room.focus .bar,#room.focus .tray{display:none}
+#room.focus #stage{padding:0;gap:0;grid-template:1fr/1fr!important}
+#room.focus .tile:not(.focused),#room.focus .wait{display:none}
+#room.focus .tile.focused,#room.focus .tile.focused::after{border-radius:0}
+#room.focus .tile .lbl{top:calc(14px + env(safe-area-inset-top));bottom:auto;left:64px;transition:opacity .3s}
+#fsUI{display:none}
+#room.focus #fsUI{display:block}
+#fsUI .fsx,#fsUI .fsbar button{background:rgba(20,12,10,.55);color:#fff;border-radius:50%;width:48px;height:48px;min-height:0;padding:0;font-size:22px;backdrop-filter:blur(6px);display:grid;place-items:center;transition:opacity .3s}
+#fsUI .fsx{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:8}
+#fsUI .fsbar{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px;z-index:8;transition:opacity .3s}
+#fsUI .fsbar button[aria-pressed=true]{background:#fff;color:#2a1712}
+#fsUI .fsbar button.off{background:var(--red)}
+#room.focus .tray.sheet{display:block;position:absolute;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:8;background:rgba(20,12,10,.82);backdrop-filter:blur(8px);border-radius:20px;padding-top:8px}
+#room.focus.idle #fsUI .fsx,#room.focus.idle #fsUI .fsbar,#room.focus.idle .tile .lbl{opacity:0;pointer-events:none}
+.tile{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.float{display:none}}
 </style>
 </head>
@@ -162,6 +179,16 @@ label{font-weight:700;display:block;margin-bottom:6px}
     <button id="flipBtn"><span>🔄</span>Flip</button>
     <button id="leaveBtn" class="leave"><span>✖</span>Leave</button>
   </nav>
+  <div id="fsUI">
+    <button class="fsx" id="fsExit" aria-label="Back to everyone">✕</button>
+    <div class="fsbar">
+      <button id="fsMic" aria-label="Mute">🎤</button>
+      <button data-sheet="voice" aria-label="Voices" aria-pressed="false">🎭</button>
+      <button data-sheet="face" aria-label="Face filters" aria-pressed="false">😎</button>
+      <button data-sheet="sfx" aria-label="Sounds" aria-pressed="false">🔊</button>
+      <button data-sheet="react" aria-label="Reactions" aria-pressed="false">😂</button>
+    </div>
+  </div>
 </section>
 
 <div class="modal" id="clipModal" hidden>
@@ -360,12 +387,6 @@ function mix(dry, wetPart, wet){
   i.connect(d).connect(o); i.connect(wetPart.input); wetPart.output.connect(w).connect(o);
   return { input: i, output: o };
 }
-function echo(time, fb){ const d = ctx.createDelay(2), g = ctx.createGain(); d.delayTime.value = time; g.gain.value = fb; d.connect(g).connect(d); return node(d); }
-function reverb(seconds){
-  const c = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(2, len, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++){ const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random()*2 - 1) * Math.pow(1 - i/len, 3); }
-  c.buffer = b; return node(c);
-}
 function ring(freq, type = 'sine'){ const g = ctx.createGain(); g.gain.value = 0; const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq; o.connect(g.gain); o.start(); return node(g); }
 function vibrato(rate, depth){
   const d = ctx.createDelay(0.2); d.delayTime.value = depth * 1.5;
@@ -486,10 +507,6 @@ function matcher(target){
 
 const EFFECTS = [
   { id:'normal',   name:'Normal',   e:'🙂', c:'#8a7a74', build: () => gain(1) },
-  // Deep, warm, smooth male voices: a gentle pitch drop (not monster-low), extra chest warmth,
-  // softened harsh frequencies, a close-mic compressor and a touch of room.
-  { id:'velvet',   name:'Velvet',   e:'🖤', c:'#7b2d43', build: () => chain(filter('highpass', 70), pitch(0.84), filter('lowshelf', 160, 0.7, 6), filter('peaking', 420, 1, -2), filter('peaking', 3000, 0.8, -3), filter('highshelf', 9000, 0.7, 2), comp(), gain(0.8), mix(1, reverb(0.7), 0.1)) },
-  { id:'midnight', name:'Midnight', e:'🌙', c:'#23304f', build: () => chain(filter('highpass', 60), pitch(0.76), filter('lowshelf', 140, 0.7, 7), filter('peaking', 450, 1, -3), filter('peaking', 2800, 0.8, -4), filter('lowpass', 7000), comp(-28, 5), gain(1.0), mix(1, reverb(0.9), 0.14)) },
   { id:'one',      name:'One',      e:'🎭', c:'#b5179e', build: () => matcher(TARGETS.one) },
   { id:'two',      name:'Two',      e:'🎙️', c:'#0f8b8d', build: () => matcher(TARGETS.two) },
   { id:'chipmunk', name:'Chipmunk', e:'🐿️', c:'#ff8a00', build: () => chain(pitch(1.8), gain(1.1)) },
@@ -499,10 +516,7 @@ const EFFECTS = [
   { id:'robot',    name:'Robot',    e:'🤖', c:'#2a9d8f', build: () => chain(comb(0.011, 0.55), ring(50), gain(1.6)) },
   { id:'alien',    name:'Alien',    e:'👽', c:'#3fae3a', build: () => chain(pitch(1.3), vibrato(7, 0.003), mix(0.75, ring(650), 0.45)) },
   { id:'wobble',   name:'Wobbly',   e:'🥴', c:'#9b5de5', build: () => chain(vibrato(1.3, 0.012), gain(1)) },
-  { id:'echo',     name:'Echo',     e:'🏔️', c:'#00a6d6', build: () => mix(1, chain(echo(0.32, 0.45)), 0.55) },
-  { id:'stadium',  name:'Stadium',  e:'🏟️', c:'#e76f51', build: () => mix(0.8, reverb(2.8), 0.7) },
   { id:'radio',    name:'Radio',    e:'📻', c:'#6d597a', build: () => { const c = chain(filter('highpass', 600), filter('lowpass', 2800), distort(40), gain(0.7)); hiss(0.012).connect(c.output); return c; } },
-  { id:'ghost',    name:'Ghost',    e:'👻', c:'#4a4e69', build: () => chain(pitch(0.82), vibrato(4, 0.002), mix(0.35, reverb(3.5), 1), mix(1, echo(0.25, 0.35), 0.35)) },
 ];
 const fxById = Object.fromEntries(EFFECTS.map(f => [f.id, f]));
 
@@ -587,9 +601,7 @@ function drawStrip(){
 }
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
-  tab = b.dataset.tab;
-  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  drawStrip();
+  setTab(b.dataset.tab);
 });
 $('strip').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -600,6 +612,55 @@ $('strip').addEventListener('click', e => {
   else if (a === 'react') react(+id);
   else if (a === 'monitor'){ setMonitor(!monitorOn); if (monitorOn) toast('Only with earphones in, or it will screech!'); }
 });
+
+/* ================= FULL-SCREEN VIEW ================= */
+// Tap any video to watch just that person, full screen. Each phone chooses its own view.
+let focusEl = null, focusPushed = false, idleTimer;
+function setTab(t){
+  tab = t;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === t));
+  drawStrip();
+}
+function wake(){ // show the small buttons, hide them again after 4 s
+  $('room').classList.remove('idle'); clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => { if (focusEl && !document.querySelector('.tray.sheet')) $('room').classList.add('idle'); }, 4000);
+}
+function closeSheet(){
+  document.querySelector('.tray').classList.remove('sheet');
+  document.querySelectorAll('#fsUI [data-sheet]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+}
+function enterFocus(tile){
+  if (focusEl) return;
+  focusEl = tile; tile.classList.add('focused'); $('room').classList.add('focus');
+  closeSheet(); updateFsMic(); wake();
+  try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch(e){}
+  try { history.pushState({ vpFocus: 1 }, ''); focusPushed = true; } catch(e){}
+}
+function exitFocus(){
+  if (!focusEl) return;
+  focusEl.classList.remove('focused'); focusEl = null;
+  $('room').classList.remove('focus', 'idle'); closeSheet(); clearTimeout(idleTimer);
+  try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch(e){}
+  if (focusPushed){ focusPushed = false; if (history.state && history.state.vpFocus) history.back(); }
+}
+function updateFsMic(){ $('fsMic').textContent = muted ? '🔇' : '🎤'; $('fsMic').classList.toggle('off', muted); }
+window.addEventListener('popstate', () => { if (focusEl){ focusPushed = false; exitFocus(); } });   // phone's back gesture
+$('stage').addEventListener('click', e => {
+  const t = e.target.closest('.tile'); if (!t) return;
+  if (!focusEl) enterFocus(t);
+  else if (document.querySelector('.tray.sheet')){ closeSheet(); wake(); }
+  else if ($('room').classList.contains('idle')) wake();
+  else { $('room').classList.add('idle'); clearTimeout(idleTimer); }
+});
+$('fsExit').onclick = e => { e.stopPropagation(); exitFocus(); };
+$('fsMic').onclick = () => { setMute(!muted); wake(); };
+document.querySelectorAll('#fsUI [data-sheet]').forEach(b => b.onclick = () => {
+  const open = b.getAttribute('aria-pressed') === 'true';
+  closeSheet();
+  if (!open){ setTab(b.dataset.sheet); document.querySelector('.tray').classList.add('sheet'); b.setAttribute('aria-pressed', 'true'); }
+  wake();
+});
+document.querySelector('.tray').addEventListener('click', () => { if (focusEl) wake(); });
 
 /* ================= TILES ================= */
 const selfTile = document.createElement('div');
@@ -612,6 +673,7 @@ function updateSelf(){
   selfTile.querySelector('.lbl').textContent = `${mode === 'lab' ? 'You' : (myName || 'You') + ' (you)'} · ${fxById[curFx].e}${curFace !== 'none' ? ' ' + faceById[curFace].e : ''} ${muted ? '🔇' : ''}`;
 }
 function makeTile(p){
+  if (!store.get('vp-tip-fs')){ store.set('vp-tip-fs', '1'); setTimeout(() => toast('Tip: tap any video to see it full screen'), 3000); }
   const el = document.createElement('div'); el.className = 'tile';
   el.innerHTML = '<video playsinline autoplay></video><div class="off"></div><div class="lbl"></div>';
   p.tile = el; p.video = el.querySelector('video');
@@ -674,6 +736,7 @@ function removeP(id, quiet){
   try { p.call && p.call.close(); } catch(e){}
   try { p.conn && p.conn.close(); } catch(e){}
   if (p.video) p.video.srcObject = null;
+  if (p.tile && p.tile === focusEl) exitFocus();
   if (p.tile) p.tile.remove();
   if (!quiet) toast(`${p.name} left`);
   layout();
@@ -780,6 +843,7 @@ function showRoom(){
   cancelAnimationFrame(levelRaf); levelRaf = requestAnimationFrame(levels);
 }
 function goHome(){
+  exitFocus();
   mode = 'home';
   clearInterval(pingTimer); cancelAnimationFrame(levelRaf);
   for (const id of [...people.keys()]) removeP(id, true);
@@ -798,7 +862,7 @@ function updateBar(){
   $('camBtn').classList.toggle('off', !camOn);
   $('camBtn').disabled = $('flipBtn').disabled = !hasCam;
 }
-function setMute(v){ muted = v; if (inGain) inGain.gain.value = v ? 0 : 1; broadcast({ t:'mute', muted: v }); updateBar(); updateSelf(); }
+function setMute(v){ muted = v; if (inGain) inGain.gain.value = v ? 0 : 1; broadcast({ t:'mute', muted: v }); updateBar(); updateSelf(); updateFsMic(); }
 function setMonitor(v){ monitorOn = v; if (monitor) monitor.gain.value = v ? 1 : 0; if (tab === 'voice') drawStrip(); }
 
 function needName(){

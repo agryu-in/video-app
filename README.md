@@ -6,10 +6,12 @@ A group video call app for friends (up to 8 people, best with 5–6). During the
 
 | Tab | What it does |
 |---|---|
-| **Voice** | 16 voices: Normal, **Velvet** and **Midnight** (deep, smooth male voices), **One** and **Two** (each copies the pitch and tone of a real voice recording, adjusting to whoever is talking), Chipmunk, Baby, Giant, Monster, Robot, Alien, Wobbly, Echo, Stadium, Radio, Ghost. Also a "Hear me" switch (only use it with earphones). |
+| **Voice** | 11 voices: Normal, **One** and **Two** (each copies the pitch and tone of a real voice recording, adjusting to whoever is talking), Chipmunk, Baby, Giant, Monster, Robot, Alien, Wobbly, Radio. Also a "Hear me" switch (only use it with earphones). |
 | **Face** | 12 video filters: Normal, Big face, Tiny face, Twins, Jelly, Swirl, Thermal, Comic, Pixel, Alien, Old film, Disco |
 | **Sounds** | Soundboard everyone hears: Air horn, Ba dum tss, Boing, Pew pew, Sad trombone, Applause, Dun dun dun, Crickets |
 | **React** | Emojis that float up on everyone's screen |
+
+**Full screen:** tap anyone's video to see just them on the whole screen (each person picks their own view). Small buttons float on top: 🎤 mic, 🎭 voices, 😎 face filters, 🔊 sounds, 😂 reactions. They fade after 4 seconds; tap the video to bring them back. Tap ✕ or use the phone's back gesture to return to everyone.
 
 Bottom buttons: **Mic** on/off, **Camera** on/off (camera off = voice-only call), **Flip** (front/back camera), **Leave**.
 
